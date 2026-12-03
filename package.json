@@ -1,0 +1,67 @@
+{
+  "name": "redstone-music-studio",
+  "productName": "Redstone Music Studio",
+  "version": "1.1.0",
+  "description": "Minecraft Java Edition multi-track redstone note block blueprint studio with lossless .litematic/.mcfunction/.nbs/.rms/.png round-trip support.",
+  "main": "electron/main.js",
+  "author": "Redstone Music Studio Contributors",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.redstonemusicstudio.app",
+    "productName": "Redstone Music Studio",
+    "copyright": "Copyright © 2026 Redstone Music Studio Contributors",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "web/**/*",
+      "assets/icon.ico",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md"
+    ],
+    "extraResources": [
+      {
+        "from": "ai_transcribe.py",
+        "to": "ai_transcribe.py"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Redstone Music Studio",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "artifactName": "RedstoneMusicStudio-Lite-Setup-${version}.${ext}"
+    },
+    "fileAssociations": [
+      {
+        "ext": "rms",
+        "name": "Redstone Music Studio Project",
+        "description": "Redstone Music Studio 100% Lossless Blueprint Project",
+        "icon": "assets/icon.ico"
+      }
+    ]
+  }
+}
