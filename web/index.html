@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>红石音乐图纸工坊 · Redstone Blueprint Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">♪</div>
+      <div>
+        <div class="brand-title">红石音乐图纸工坊 <span style="font-size:11px;font-weight:500;color:#93c5fd">Redstone Blueprint Studio</span></div>
+        <div class="brand-sub">导入 MIDI / NBS / MP3·WAV → 自动生成多轨俯视逐小节红石图纸 · 支持投影 / 指令 / NBS 导出</div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <button id="playBtn" class="primary">▶ 试听本节 (Space)</button>
+      <button id="playAllBtn">⏭ 从头播放</button>
+      <button id="stopBtn">■ 停止</button>
+      <span id="timeDisplay" style="font-family:Consolas,monospace;font-size:12px;color:#93a2bd;min-width:86px;text-align:center">00:00 / 00:00</span>
+    </div>
+
+    <div class="topbar-right">
+      <button id="openHistoryBtn">📚 历史记录 <span id="historyCountBadge" style="background:rgba(59,130,246,.28);color:#93c5fd;padding:0 5px;border-radius:9px;font-size:11px">0</span></button>
+      <button id="tabBlueprint" class="active-tab">📐 逐小节图纸</button>
+      <button id="tabOverview">🗂 总览网格</button>
+      <button id="tabBom">🧱 材料清单</button>
+      <button id="openExportBtn" class="success">⬇ 导出图纸 / 投影 / 指令</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-scroll">
+        <!-- Import Panel -->
+        <div class="panel-card">
+          <h3><span>1. 导入音乐文件</span><span id="sourceBadge" style="color:#60a5fa;font-weight:600">内置演示</span></h3>
+          <div id="dropzone" class="dropzone">
+            <div class="dz-main">点击或拖拽文件到这里（支持双向无损互通）</div>
+            <div class="dz-sub">100%无损导入：<b>.litematic / .mcfunction / .rms / .nbs / .mid / 无损图纸.png</b><br />音频扒谱：<b>.mp3 / .wav / .ogg</b></div>
+            <input id="fileInput" type="file" accept=".mid,.midi,.nbs,.litematic,.mcfunction,.rms,.json,.png,.mp3,.wav,.ogg,.flac,.m4a" style="display:none" />
+          </div>
+          <div class="demo-row">
+            <button class="demo-chip" data-demo="pop_rock_5track">🎸 流行五轨演示</button>
+            <button class="demo-chip" data-demo="canon">🔔 卡农三重奏</button>
+            <button class="demo-chip" data-demo="twinkle">⭐ 小星星</button>
+          </div>
+          <div id="aiEngineBox" class="audio-tip" style="margin-top:8px;display:block">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+              <span style="font-weight:600;color:#e2e8f0">🧠 MP3 扒谱引擎</span>
+              <span id="aiStatusBadge" style="font-size:11px;color:#94a3b8">检测中…</span>
+            </div>
+            <select id="aiModeSel" style="width:100%;font-size:11.5px;box-sizing:border-box">
+              <option value="lite">🎵 轻量 AI 版 (Demucs 6轨 + BasicPitch)</option>
+              <option value="pro">🚀 专业大模型版 (MuScriptor · 独显)</option>
+              <option value="fast">⚡ 极速内置频谱 (免装组件)</option>
+            </select>
+            <button id="installLiteAiBtn" class="primary" style="display:none;width:100%;margin-top:6px;padding:6px 10px;font-size:12px">⬇ 一键安装轻量 AI 扒谱组件（免费离线）</button>
+            <div id="aiProgWrap" style="display:none;margin-top:6px">
+              <div style="height:5px;background:#1e293b;border-radius:99px;overflow:hidden">
+                <div id="aiProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#3b82f6,#38bdf8);transition:width .25s"></div>
+              </div>
+              <div id="aiProgText" style="font-size:11px;color:#93c5fd;margin-top:4px;word-break:break-all"></div>
+            </div>
+          </div>
+          <div id="audioReanalyzeTip" class="audio-tip" style="margin-top:6px">
+            <b>内置频谱参数：</b>仅在「极速内置频谱」模式生效。
+            <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
+              <label style="font-size:11px;white-space:nowrap">灵敏度</label>
+              <input id="audioSensRange" type="range" min="15" max="75" value="38" style="flex:1" />
+              <button id="reanalyzeAudioBtn" class="mini-btn">重解析</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- History & Saved Library Panel -->
+        <div class="panel-card">
+          <h3>
+            <span>📚 历史导入与图纸库</span>
+            <button id="openHistoryBtn2" class="mini-btn" title="管理全部历史记录">全部</button>
+          </h3>
+          <div id="sidebarHistoryList" class="history-list"></div>
+        </div>
+
+        <!-- Song Stats -->
+        <div class="panel-card">
+          <h3><span>曲目与图纸参数</span><span id="songTitleMini" style="color:#94a3b8;font-weight:500;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></h3>
+          <div class="stat-grid">
+            <div class="stat-box"><div class="k">小节数 / 时长</div><div class="v" id="statMeasures">-</div></div>
+            <div class="stat-box"><div class="k">红石等效速度</div><div class="v" id="statBpm">-</div></div>
+            <div class="stat-box"><div class="k">音符盒 / 中继器</div><div class="v" id="statCounts">-</div></div>
+            <div class="stat-box"><div class="k">占地尺寸 (宽×长)</div><div class="v" id="statDim">-</div></div>
+          </div>
+        </div>
+
+        <!-- Redstone Quantization Settings -->
+        <div class="panel-card" id="quantPanel">
+          <h3><span>2. 红石节奏与量化</span></h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>中继器档位策略</label>
+              <select id="delayModeSel">
+                <option value="auto" selected>自动拟合 (1~4档)</option>
+                <option value="2">固定 2 档 (150 BPM 标准)</option>
+                <option value="1">固定 1 档 (极速)</option>
+                <option value="3">固定 3 档 (中慢)</option>
+                <option value="4">固定 4 档 (慢速)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>速度倍率</label>
+              <select id="speedMultSel">
+                <option value="0.5">0.5x 半速</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1.0x 原速</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x 倍速</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>每小节步数</label>
+              <select id="stepsPerMeasureSel">
+                <option value="8" selected>8 步/节 (16格)</option>
+                <option value="16">16 步/节 (高密)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>全局移调 (半音)</label>
+              <input id="transposeIn" type="number" min="-12" max="12" value="0" />
+            </div>
+          </div>
+          <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <label style="font-size:11px;color:#93a2bd;white-space:nowrap">过滤弱音阈值</label>
+            <input id="minVelRange" type="range" min="0" max="60" value="5" style="flex:1" />
+            <span id="minVelVal" style="font-size:11px;color:#cbd5e1;min-width:28px;text-align:right">5%</span>
+          </div>
+        </div>
+
+        <!-- Track & Instrument Mapping -->
+        <div class="panel-card" id="tracksPanel">
+          <h3>
+            <span>3. 轨道与 MC 垫块映射</span>
+            <button id="autoPackBtn" class="mini-btn" title="智能合并为 5 条红石轨">自动分轨</button>
+          </h3>
+          <div id="trackList" class="track-list"></div>
+        </div>
+
+        <!-- Image Blueprint Info Panel (shown for imported multi-page image blueprints) -->
+        <div class="panel-card" id="imageBpInfoPanel" style="display:none">
+          <h3><span>实景图纸说明 & 五轨分工</span></h3>
+          <div id="imageBpInfoBody" style="font-size:11.5px;color:#cbd5e1;line-height:1.65"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-area">
+      <!-- Navigation Subbar -->
+      <div class="subbar">
+        <div class="nav-group">
+          <button id="startPageBtn">⚡ 起点电路</button>
+          <button id="prevPageBtn">← 上一小节</button>
+          <div class="page-pill page-pill-btn" id="pageIndicator" title="点击展开小节与分段速跳面板">第 000 小节</div>
+          <button id="nextPageBtn">下一小节 →</button>
+          <input id="jumpInput" type="text" placeholder="跳小节如 004" style="width:94px" />
+          <button id="markDoneBtn">○ 打卡本节 (C)</button>
+        </div>
+
+        <div class="nav-group">
+          <span id="doneProgress" style="font-size:12px;color:#86efac;margin-right:4px"></span>
+          <button id="zoomOutBtn" class="icon-btn" title="缩小">－</button>
+          <span id="zoomLabel" style="font-size:12px;color:#93a2bd;min-width:42px;text-align:center">100%</span>
+          <button id="zoomInBtn" class="icon-btn" title="放大">＋</button>
+          <button id="exportCurrPngBtn" class="icon-btn">📷 存本页图</button>
+        </div>
+      </div>
+
+      <!-- Section Jump Bar (for multi-section songs & blueprints) -->
+      <div id="sectionBar" class="section-bar"></div>
+
+      <!-- Canvas / Overview / BOM Viewport -->
+      <div class="canvas-viewport" id="viewport">
+        <div id="blueprintView" class="canvas-frame">
+          <canvas id="blueprintCanvas" class="fit-width"></canvas>
+          <div id="imageBlueprintWrap" class="img-bp-stage" style="display:none">
+            <div class="img-bp-guide" id="imageBpGuide"></div>
+            <img id="imageBlueprintImg" alt="红石小节图纸" />
+          </div>
+        </div>
+        <div id="overviewView" class="overview-grid" style="display:none"></div>
+        <div id="bomView" class="bom-wrap" style="display:none"></div>
+      </div>
+
+      <!-- Bottom Status Bar -->
+      <footer class="statusbar">
+        <div id="hoverInfo">提示：悬停任意音符盒查看垫块与右键次数；点击音符盒可直接试听并微调音高/乐器；←/→ 翻页，Space 试听，C 打卡。</div>
+        <div id="editCountInfo"></div>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<!-- Click-to-Edit Popover -->
+<div id="editPopover" class="edit-popover">
+  <h4>
+    <span id="popTitle">编辑音符盒</span>
+    <button id="popCloseBtn" class="mini-btn">✕</button>
+  </h4>
+  <div class="field">
+    <label>垫块 / 乐器</label>
+    <select id="popInstSel"></select>
+  </div>
+  <div class="field">
+    <label>右键调音次数 (0 ~ 24) · <span id="popNoteName" style="color:#60a5fa"></span></label>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button id="popPitchDown" class="mini-btn">－</button>
+      <input id="popPitchRange" type="range" min="0" max="24" value="12" style="flex:1" />
+      <button id="popPitchUp" class="mini-btn">＋</button>
+      <span id="popPitchVal" style="min-width:22px;text-align:center;font-weight:700">12</span>
+    </div>
+  </div>
+  <div style="display:flex;gap:6px;margin-top:2px">
+    <button id="popAuditionBtn" class="primary" style="flex:1;justify-content:center">♪ 试听</button>
+    <button id="popDeleteBtn" class="danger">删除</button>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div id="exportModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2>⬇ 导出红石音乐图纸与游戏文件</h2>
+      <button id="closeExportBtn" class="mini-btn">✕</button>
+    </div>
+    <div class="modal-sub" id="exportSummary">选择你需要的文件格式，全部在本地浏览器即时生成，无需联网。</div>
+
+    <div class="export-grid">
+      <button class="export-card" id="expZipPngBtn">
+        <span class="ec-title">📦 全部小节高清 PNG 图纸 (.zip)</span>
+        <span class="ec-desc">包含起点电路 start.png 及 000~NNN 全部逐小节高清无水印图片，方便逐页对照建造。</span>
+        <span class="ec-badge">手建党推荐</span>
+      </button>
+
+      <button class="export-card" id="expHtmlBtn">
+        <span class="ec-title">📘 离线交互建造图册 (.html)</span>
+        <span class="ec-desc">打包成一个单文件网页，自带键盘翻页、网格总览、乐器图例与本地打卡记录，发给朋友直接打开。</span>
+        <span class="ec-badge">单文件离线可用</span>
+      </button>
+
+      <button class="export-card" id="expLitematicBtn">
+        <span class="ec-title">🧊 Litematica 投影图纸 (.litematic)</span>
+        <span class="ec-desc">Minecraft 投影模组直接加载！进游戏显示全息半透明蓝图，生存服/创造服照着摆方块神器。</span>
+        <span class="ec-badge">支持 1.20–1.21+ 投影模组</span>
+      </button>
+
+      <button class="export-card" id="expMcFuncBtn">
+        <span class="ec-title">⚡ 原版数据包一键建造 (.mcfunction)</span>
+        <span class="ec-desc">无需任何模组！放进存档 datapacks 后执行 /function 一条指令在脚下原地建成整座红石音乐机。</span>
+        <span class="ec-badge">原版 Java 创造一键生成</span>
+      </button>
+
+      <button class="export-card" id="expNbsBtn">
+        <span class="ec-title">🎹 导出 NBS 工程 (.nbs)</span>
+        <span class="ec-desc">标准 OpenNBS v5 格式，可无缝导入 Open Note Block Studio 等音符盒编辑器继续编曲混音！</span>
+        <span class="ec-badge">标准 OpenNBS v5</span>
+      </button>
+
+      <button class="export-card" id="expSinglePngBtn">
+        <span class="ec-title">🖼 导出当前小节无损图 (.png)</span>
+        <span class="ec-desc">高清 PNG 图纸，同时隐式内嵌完整无损乐谱数据——发给朋友后直接拖回软件即可 100% 还原编辑与试听！</span>
+        <span class="ec-badge">图片自带无损数据</span>
+      </button>
+
+      <button class="export-card" id="expRmsBtn">
+        <span class="ec-title">🔗 导出分享工程包 (.rms)</span>
+        <span class="ec-desc">极小体积（仅数十 KB）的 100% 无损红石工程文件，保留所有手动微调、轨道与段落，最适合群内/好友间分享。</span>
+        <span class="ec-badge">100% 无损互传</span>
+      </button>
+    </div>
+
+    <div id="exportProgressBar" style="margin-top:12px;font-size:12px;color:#93c5fd;min-height:18px"></div>
+  </div>
+</div>
+
+<!-- History Manager Modal -->
+<div id="historyModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2>📚 历史导入记录 & 已载入图纸库</h2>
+      <button id="closeHistoryBtn" class="mini-btn">✕</button>
+    </div>
+    <div class="modal-sub">每次导入 MIDI / NBS / MP3·WAV 都会自动保存到浏览器本地（IndexedDB），刷新不丢失，随时一键切换与导出。</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input id="historySearchIn" type="text" placeholder="搜索曲名或格式（如 MIDI / NBS / MP3）..." style="flex:1" />
+      <button id="clearHistoryBtn" class="danger">清空自导记录</button>
+    </div>
+    <div id="historyModalList" class="history-modal-list"></div>
+  </div>
+</div>
+
+<div id="measurePickerPopover" class="measure-picker-popover">
+  <div class="mp-head">
+    <span class="mp-title">🧭 快速跳转小节 / 分段</span>
+    <div class="mp-controls">
+      <input id="mpSearchIn" type="text" placeholder="输入小节号回车…" style="width:118px" />
+      <button id="mpCloseBtn" class="mini-btn">✕</button>
+    </div>
+  </div>
+  <div class="mp-slider-row">
+    <span style="font-size:11px;color:#94a3b8">滑块定位</span>
+    <input id="mpSlider" type="range" min="-1" max="0" value="0" style="flex:1" />
+    <span id="mpSliderInfo" style="font-size:11px;color:#93c5fd;min-width:92px;text-align:right">000 · 00:00</span>
+  </div>
+  <div class="mp-sec-label">快捷分段直达</div>
+  <div id="mpSections" class="mp-sections"></div>
+  <div class="mp-sec-label">
+    <span>全部小节网格（点击直达）</span>
+    <span style="font-weight:400;color:#64748b">蓝=当前 · 绿=已打卡 · 橙点=已修改</span>
+  </div>
+  <div id="mpGrid" class="mp-grid"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="js/mc_data.js"></script>
+<script src="js/parsers.js"></script>
+<script src="js/layout_engine.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/audio_engine.js"></script>
+<script src="js/exporters.js"></script>
+<script src="js/blueprint_io.js"></script>
+<script src="js/library_presets.js"></script>
+<script src="js/history_store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
